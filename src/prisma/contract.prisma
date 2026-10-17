@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model addresses {
+  id           Int       @id @default(autoincrement())
+  user_id      Int
+  address_line String    @db.Text
+  city         String    @db.VarChar(100)
+  state        String?   @db.VarChar(100)
+  pincode      String?   @db.VarChar(20)
+  created_at   DateTime? @default(now()) @db.Timestamp(0)
+  users        users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "addresses_ibfk_1")
+  orders       orders[]
+
+  @@index([user_id], map: "user_id")
+}
+
+model cart {
+  id         Int       @id @default(autoincrement())
+  user_id    Int
+  product_id Int
+  quantity   Decimal   @default(1.00) @db.Decimal(10, 2)
+  created_at DateTime? @default(now()) @db.Timestamp(0)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "cart_ibfk_1")
+  products   products  @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "cart_ibfk_2")
+
+  @@unique([user_id, product_id], map: "user_id")
+  @@index([product_id], map: "product_id")
+}
+
+model order_items {
+  id         Int      @id @default(autoincrement())
+  order_id   Int
+  product_id Int
+  quantity   Decimal  @db.Decimal(10, 2)
+  price      Decimal  @db.Decimal(10, 2)
+  orders     orders   @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_items_ibfk_1")
+  products   products @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "order_items_ibfk_2")
+
+  @@index([order_id], map: "order_id")
+  @@index([product_id], map: "product_id")
+}
+
+model orders {
+  id           Int            @id @default(autoincrement())
+  user_id      Int
+  address_id   Int?
+  total_amount Decimal        @db.Decimal(10, 2)
+  status       orders_status? @default(pending)
+  created_at   DateTime?      @default(now()) @db.Timestamp(0)
+  order_items  order_items[]
+  users        users          @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "orders_ibfk_1")
+  addresses    addresses?     @relation(fields: [address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "orders_ibfk_2")
+  payments     payments[]
+
+  @@index([address_id], map: "address_id")
+  @@index([user_id], map: "user_id")
+}
+
+model payments {
+  id             Int                      @id @default(autoincrement())
+  order_id       Int
+  amount         Decimal                  @db.Decimal(10, 2)
+  payment_method payments_payment_method
+  payment_status payments_payment_status? @default(pending)
+  transaction_id String?                  @db.VarChar(150)
+  created_at     DateTime?                @default(now()) @db.Timestamp(0)
+  orders         orders                   @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payments_ibfk_1")
+
+  @@index([order_id], map: "order_id")
+}
+
+model products {
+  id          Int           @id @default(autoincrement())
+  farmer_id   Int
+  name        String        @db.VarChar(150)
+  description String?       @db.Text
+  category    String?       @db.VarChar(100)
+  price       Decimal       @db.Decimal(10, 2)
+  quantity    Decimal?      @default(0.00) @db.Decimal(10, 2)
+  unit        String?       @db.VarChar(30)
+  image_url   String?       @db.VarChar(500)
+  created_at  DateTime?     @default(now()) @db.Timestamp(0)
+  cart        cart[]
+  order_items order_items[]
+  users       users         @relation(fields: [farmer_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "products_ibfk_1")
+
+  @@index([farmer_id], map: "farmer_id")
+}
+
+model users {
+  id         Int         @id @default(autoincrement())
+  name       String      @db.VarChar(100)
+  email      String      @unique(map: "email") @db.VarChar(150)
+  password   String      @db.VarChar(255)
+  role       users_role? @default(farmer)
+  phone      String?     @db.VarChar(20)
+  created_at DateTime?   @default(now()) @db.Timestamp(0)
+  addresses  addresses[]
+  cart       cart[]
+  orders     orders[]
+  products   products[]
+}
+
+enum payments_payment_method {
+  cash_on_delivery
+  upi
+  card
+  net_banking
+}
+
+enum users_role {
+  farmer
+  buyer
+  admin
+}
+
+enum orders_status {
+  pending
+  confirmed
+  shipped
+  delivered
+  cancelled
+}
+
+enum payments_payment_status {
+  pending
+  paid
+  failed
+  refunded
+}
